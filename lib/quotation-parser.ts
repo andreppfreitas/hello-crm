@@ -63,7 +63,12 @@ const LINHA_TAXA = /^(.+?)\s+(\d+)\s+AUD\s*\$?\s*([\d.,]+)\s+([\d.,]+)$/i;
 const LINHA_TOTAL = /^Total\s*(.*?):?\s*AUD\s*\$?\s*([\d.,]+)$/i;
 
 // "#226601.385322 15 Aug 2026 Material Fee Greenwich English College AUD$2,625.00"
-const LINHA_PARCELA = /^#(\S+)\s+(\d{1,2}\s+[A-Za-zÀ-ÿ]{3,}\.?\s+\d{4})\s+(.+?)\s+AUD\s*\$?\s*([\d.,]+)$/i;
+// Parcela do Resumo de Pagamentos. A #referência é opcional e a data aceita
+// "15 Aug 2026" ou "15/08/2026" — cada exportação do 1Enrol varia um pouco.
+const DATA_PARCELA = String.raw`(\d{1,2}\s+[A-Za-zÀ-ÿ]{3,}\.?\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})`;
+const LINHA_PARCELA = new RegExp(
+  String.raw`^(?:#\S+\s+)?` + DATA_PARCELA + String.raw`\s+(.+?)\s+AUD\s*\$?\s*([\d.,]+)$`, "i");
+const INICIO_PARCELA = new RegExp(String.raw`^(?:#\S+\s+)?` + DATA_PARCELA, "i");
 
 const TIPOS_PAGAMENTO = /^(Tuition Fee|Material Fee|Enrol?ment Fee|Visa|Health Cover|Others?|OSHC|Taxa[^,]*)\s+(.*)$/i;
 
@@ -87,6 +92,8 @@ export function parseQuotationText(raw: string): ParsedQuotation {
     | null;
   let secao: Secao = null;
   let emCronograma = false;
+  let viuResumo = false;
+  let buffer = "";
   let totalDeclarado: number | null = null;
   const totaisDeclarados: { titulo: string; valor: number }[] = [];
 
@@ -98,22 +105,31 @@ export function parseQuotationText(raw: string): ParsedQuotation {
 
   for (const line of lines) {
     // ── Cronograma de pagamentos ──
-    if (/^resumo de pagamentos/i.test(line)) { fecharSecao(); emCronograma = true; continue; }
+    if (/^resumo de pagamentos/i.test(line)) { fecharSecao(); emCronograma = true; viuResumo = true; continue; }
     if (emCronograma) {
-      const m = LINHA_PARCELA.exec(line);
+      if (/^(c[âa]mbio:|consulte-nos|todos os valores)/i.test(line)) { emCronograma = false; buffer = ""; continue; }
+
+      // O extrator às vezes quebra uma parcela em duas linhas: junta até casar.
+      // Uma linha que começa nova parcela descarta o que sobrou sem casar.
+      if (INICIO_PARCELA.test(line) || !buffer) buffer = line;
+      else buffer = `${buffer} ${line}`;
+
+      const m = LINHA_PARCELA.exec(buffer);
       if (m) {
-        const dueDate = parseEnrolDate(m[2]);
-        const bruto = m[3].trim();
+        const bruto = m[2].trim();
         const tipo = TIPOS_PAGAMENTO.exec(bruto);
         r.schedule.push({
           id: novoId("sp"),
-          dueDate: dueDate ?? "",
+          dueDate: parseEnrolDate(m[1]) ?? "",
           description: tipo ? tipo[1].trim() : bruto,
           payee: tipo ? tipo[2].trim() || undefined : undefined,
-          amount: parseMoney(m[4]) ?? 0,
+          amount: parseMoney(m[3]) ?? 0,
         });
+        buffer = "";
+      } else if (!INICIO_PARCELA.test(buffer)) {
+        buffer = ""; // cabeçalho de tabela, número de página: ruído
       }
-      continue; // depois do cronograma vem rodapé e câmbio — nada a extrair
+      continue;
     }
 
     // ── Metadados ──
@@ -247,7 +263,9 @@ export function parseQuotationText(raw: string): ParsedQuotation {
     if (!c.school) r.unresolved.push(`Escola não identificada para "${c.course}".`);
     if (!c.startDate) r.unresolved.push(`Data de início não identificada para "${c.course}".`);
   }
-  if (r.schedule.length === 0) {
+  if (r.schedule.length === 0 && viuResumo) {
+    r.unresolved.push("O PDF tem o Resumo de Pagamentos, mas não consegui ler as parcelas — preencha à mão e me mande o PDF para eu ajustar o leitor.");
+  } else if (r.schedule.length === 0) {
     r.unresolved.push("Cronograma de pagamentos não encontrado — confira as datas com o aluno.");
   } else if (r.schedule.some((p) => !p.dueDate)) {
     r.unresolved.push("Alguma parcela ficou sem data de vencimento.");

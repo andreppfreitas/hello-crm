@@ -218,3 +218,62 @@ describe("entradas problemáticas", () => {
     expect(r.unresolved.join(" ")).toMatch(/Curso.*declara/i);
   });
 });
+
+describe("cronograma em formatos variados", () => {
+  const base = (resumo: string) => `
+Curso - Sydney, NSW, Australia - Certificate IV in Kitchen Management
+Greenwich English College (02672K)
+Duração: 88 Semanas
+Início do Curso: 24 Aug 2026 | Término: 28 Apr 2028
+Valor do Curso 1 AUD 3,700.00 3,700.00
+Total Curso: AUD$3,700.00
+TOTAL AUD$3,700.00
+Resumo de Pagamentos
+${resumo}
+Câmbio: 1 BRL = 0.267 AUD`;
+
+  it("formato original, com #referência", () => {
+    const r = parseQuotationText(base(
+      "#1.1 15 Aug 2026 Material Fee Greenwich English College AUD$1,850.00\n" +
+      "#1.2 18 Sep 2026 Tuition Fee Greenwich English College AUD$1,850.00"));
+    expect(r.schedule.map((p) => p.dueDate)).toEqual(["2026-08-15", "2026-09-18"]);
+  });
+
+  it("sem a #referência no começo da linha", () => {
+    const r = parseQuotationText(base(
+      "15 Aug 2026 Material Fee Greenwich English College AUD$1,850.00\n" +
+      "18 Sep 2026 Tuition Fee Greenwich English College AUD$1,850.00"));
+    expect(r.schedule).toHaveLength(2);
+    expect(r.schedule[1]).toMatchObject({ dueDate: "2026-09-18", description: "Tuition Fee", amount: 1850 });
+  });
+
+  it("data em dd/mm/aaaa", () => {
+    const r = parseQuotationText(base(
+      "#1.1 15/08/2026 Material Fee Greenwich English College AUD$1,850.00\n" +
+      "#1.2 18/09/2026 Tuition Fee Greenwich English College AUD 1,850.00"));
+    expect(r.schedule.map((p) => p.dueDate)).toEqual(["2026-08-15", "2026-09-18"]);
+  });
+
+  it("linha quebrada em duas pelo extrator do PDF", () => {
+    const r = parseQuotationText(base(
+      "#1.1 15 Aug 2026 Material Fee Greenwich English College\nAUD$1,850.00\n" +
+      "#1.2 18 Sep 2026\nTuition Fee Greenwich English College AUD$1,850.00"));
+    expect(r.schedule).toHaveLength(2);
+    expect(r.schedule.reduce((s, p) => s + p.amount, 0)).toBe(3700);
+  });
+
+  it("cabeçalho de tabela e quebra de página no meio não atrapalham", () => {
+    const r = parseQuotationText(base(
+      "Ref Data Descrição Valor\n" +
+      "#1.1 15 Aug 2026 Material Fee Greenwich English College AUD$1,850.00\n" +
+      "Página 1 de 2\n" +
+      "#1.2 18 Sep 2026 Tuition Fee Greenwich English College AUD$1,850.00"));
+    expect(r.schedule).toHaveLength(2);
+  });
+
+  it("avisa com todas as letras quando a seção existe mas nenhuma parcela foi lida", () => {
+    const r = parseQuotationText(base("linha que ninguém entende\noutra"));
+    expect(r.schedule).toHaveLength(0);
+    expect(r.unresolved.join(" ")).toMatch(/Resumo de Pagamentos.*não consegui ler/i);
+  });
+});
