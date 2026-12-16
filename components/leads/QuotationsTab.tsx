@@ -7,6 +7,7 @@ import {
   computeTotals, courseTotal, groupTotal, sortedSchedule, quotationWarnings, fmt,
 } from "@/lib/quotation";
 import { Button } from "@/components/ui/button";
+import { ClosingEmailDialog } from "./ClosingEmailDialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export function QuotationsTab({ lead }: { lead: Lead }) {
   const [lendoPdf, setLendoPdf] = useState(false);
   const [pendencias, setPendencias] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [emailDe, setEmailDe] = useState<Quotation | null>(null);
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -132,6 +134,18 @@ export function QuotationsTab({ lead }: { lead: Lead }) {
     await fetch(`/api/quotations/${q.id}`, { method: "DELETE" });
     toast.success("Cotação excluída");
     carregar();
+  }
+
+  /** Aluno fechou: marca a cotação como aceita e abre o e-mail pronto. */
+  async function fechar(q: Quotation) {
+    if (q.status !== "accepted") {
+      await fetch(`/api/quotations/${q.id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "accepted" }),
+      }).catch(() => {});
+      setLista((l) => l.map((x) => (x.id === q.id ? { ...x, status: "accepted" } : x)));
+    }
+    setEmailDe({ ...q, status: "accepted" });
   }
 
   const linkDe = (q: Quotation) =>
@@ -373,6 +387,7 @@ export function QuotationsTab({ lead }: { lead: Lead }) {
   // ── Lista ─────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-4">
+      {emailDe && <ClosingEmailDialog lead={lead} quotation={emailDe} onClose={() => setEmailDe(null)} />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h3 className="text-sm font-semibold">Cotações</h3>
         <div className="flex gap-2">
@@ -432,6 +447,12 @@ export function QuotationsTab({ lead }: { lead: Lead }) {
                     className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors">
                     <ExternalLink className="w-4 h-4" />
                   </a>
+                  <Button size="sm" onClick={() => fechar(q)}
+                    className={q.status === "accepted"
+                      ? "bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30"
+                      : "bg-emerald-600 hover:bg-emerald-500 text-white"}>
+                    {q.status === "accepted" ? "✓ Fechado · e-mail" : "Fechado"}
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => { setPendencias([]); setEditando(q); }}>Editar</Button>
                   <button onClick={() => excluir(q)}
                     className="p-2 rounded-lg text-muted-foreground hover:text-destructive transition-colors">

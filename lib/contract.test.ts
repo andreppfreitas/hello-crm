@@ -69,12 +69,31 @@ describe("contrato preenchido a partir do modelo real", () => {
     expect(fora(preenchido)).toBe(fora(original));
   });
 
-  it("todo texto cabe na largura da sua caixa", async () => {
-    const { fields } = await fillContract(MODELO, dados);
+  const cabe = (fields: Awaited<ReturnType<typeof fillContract>>["fields"]) => {
     for (const f of fields) {
       const utilPt = (f.larguraCm * 360000 - 2 * 91440) / 12700;
-      expect(textWidthPt(f.texto, f.fontePt), `${f.campo} estoura`).toBeLessThanOrEqual(utilPt + 0.01);
+      for (const l of f.linhas) {
+        expect(textWidthPt(l, f.fontePt), `${f.campo} estoura: "${l}"`).toBeLessThanOrEqual(utilPt + 0.01);
+      }
     }
+  };
+
+  it("todo texto cabe na largura da sua caixa", async () => {
+    cabe((await fillContract(MODELO, dados)).fields);
+  });
+
+  it.each([
+    "Maria Eduarda Fernandes de Albuquerque",
+    "Ana Carolina Vasconcelos Bittencourt dos Santos Oliveira",
+    "Pedro Henrique Cavalcanti de Albuquerque Monteiro Rodrigues Filho",
+  ])("nome grande (%s) não sai cortado", async (fullName) => {
+    const { fields } = await fillContract(MODELO, {
+      ...dados, fullName, address: "Unit 1205, 88 Christie Street, St Leonards, New South Wales 2065, Australia",
+    });
+    cabe(fields);
+    for (const f of fields) expect(f.fontePt, `${f.campo} ilegível`).toBeGreaterThanOrEqual(7);
+    // nenhuma letra some: o texto das linhas é o texto inteiro
+    for (const f of fields) expect(f.linhas.join(" ")).toBe(f.texto);
   });
 
   it("NSW cabe na caixa estreita do state sem encolher a letra", async () => {

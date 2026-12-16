@@ -63,19 +63,48 @@ export function fitFontPt(text: string, larguraUtilPt: number): number {
   return FONTE_MIN;
 }
 
+const FONTE_DUAS_LINHAS = 8; // abaixo disso, melhor quebrar em duas linhas do que encolher mais
+
+export interface Layout { pt: number; linhas: string[] }
+
+/**
+ * Como o texto entra na caixa. Primeiro tenta uma linha, encolhendo até 8pt.
+ * Se não couber, quebra em duas linhas no espaço mais próximo do meio, com a
+ * maior fonte em que as duas caibam na largura E a altura da caixa comporte.
+ * Só em último caso desce a 7pt numa linha.
+ */
+export function layoutText(text: string, larguraUtilPt: number, alturaUtilPt: number): Layout {
+  for (let pt = FONTE_MAX; pt >= FONTE_DUAS_LINHAS; pt -= 0.5) {
+    if (textWidthPt(text, pt) <= larguraUtilPt) return { pt, linhas: [text] };
+  }
+  const espacos = [...text.matchAll(/ /g)].map((m) => m.index!);
+  if (espacos.length) {
+    const meio = text.length / 2;
+    const corte = espacos.reduce((a, b) => (Math.abs(b - meio) < Math.abs(a - meio) ? b : a));
+    const linhas = [text.slice(0, corte), text.slice(corte + 1)];
+    for (let pt = FONTE_MAX; pt >= FONTE_MIN; pt -= 0.5) {
+      const cabeLargura = linhas.every((l) => textWidthPt(l, pt) <= larguraUtilPt);
+      const cabeAltura = 2 * pt * 1.15 <= alturaUtilPt;
+      if (cabeLargura && cabeAltura) return { pt, linhas };
+    }
+  }
+  return { pt: FONTE_MIN, linhas: [text] };
+}
+
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Conteúdo de caixa de texto com uma linha só, sem respiro em cima e embaixo. */
-function txbx(text: string, pt: number): string {
+function txbx(linhas: string[], pt: number): string {
   const sz = Math.round(pt * 2);
   return `<w:txbxContent><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:pPr>`
-    + `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p></w:txbxContent>`;
+    + linhas.map((l, i) => `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>${i ? "<w:br/>" : ""}<w:t xml:space="preserve">${esc(l)}</w:t></w:r>`).join("")
+    + `</w:p></w:txbxContent>`;
 }
 
 export class ContractTemplateError extends Error {}
 
-export interface FilledField { campo: string; texto: string; fontePt: number; larguraCm: number }
+export interface FilledField { campo: string; texto: string; fontePt: number; larguraCm: number; linhas: string[] }
 
 export async function fillContract(
   template: Uint8Array | ArrayBuffer,
@@ -122,16 +151,17 @@ export async function fillContract(
     const cx = Number(/<wp:extent cx="(\d+)"/.exec(bloco)?.[1] ?? 0);
     const lIns = Number(/lIns="(\d+)"/.exec(bloco)?.[1] ?? 91440);
     const rIns = Number(/rIns="(\d+)"/.exec(bloco)?.[1] ?? 91440);
+    const cy = Number(/<wp:extent cx="\d+" cy="(\d+)"/.exec(bloco)?.[1] ?? 0);
     const util = (cx - lIns - rIns) / EMU_POR_PT;
-    const pt = fitFontPt(texto || " ", util);
+    const { pt, linhas } = layoutText(texto || " ", util, cy / EMU_POR_PT);
 
-    let novo = bloco.replace(/<w:txbxContent>[\s\S]*?<\/w:txbxContent>/g, txbx(texto, pt));
+    let novo = bloco.replace(/<w:txbxContent>[\s\S]*?<\/w:txbxContent>/g, txbx(linhas, pt));
     // Tira o respiro vertical para a linha caber na altura da caixa
     novo = novo.replace(/tIns="\d+"/g, 'tIns="0"').replace(/bIns="\d+"/g, 'bIns="0"')
       .replace(/<wps:bodyPr([^>]*?)anchor="t"/g, '<wps:bodyPr$1anchor="ctr"');
 
     xml = xml.slice(0, blocos[i].index!) + novo + xml.slice(blocos[i].index! + bloco.length);
-    fields.unshift({ campo, texto, fontePt: pt, larguraCm: cx / 360000 });
+    fields.unshift({ campo, texto, fontePt: pt, larguraCm: cx / 360000, linhas });
   }
 
   zip.file("word/document.xml", xml);

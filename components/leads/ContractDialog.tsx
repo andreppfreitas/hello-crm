@@ -4,11 +4,27 @@ import { useEffect, useState } from "react";
 import type { Lead } from "@/types";
 import type { Quotation } from "@/types/quotation";
 import { billableEnrollments } from "@/lib/commission";
+import { estimateEndDate } from "@/lib/quotation";
 import { useCRM } from "@/contexts/CRMContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { FileSignature, Loader2, X } from "lucide-react";
+
+const br = (iso: string) => iso.split("-").reverse().join("/");
+
+/**
+ * Período do curso como vai no contrato: do primeiro início ao último término.
+ * Com dois cursos (inglês + VET, por exemplo), cobre o pacote inteiro.
+ */
+export function periodoDoCurso(q: Quotation): string {
+  const inicios = q.courses.map((c) => c.startDate).filter(Boolean) as string[];
+  const fins = q.courses
+    .map((c) => c.endDate || (c.startDate ? estimateEndDate(c.startDate, c.durationLabel) : undefined))
+    .filter(Boolean) as string[];
+  if (!inicios.length || !fins.length) return "";
+  return `${br(inicios.sort()[0])} to ${br(fins.sort().at(-1)!)}`;
+}
 
 /**
  * Gera o contrato da Hello preenchido. Os campos vêm do aluno e da última
@@ -39,7 +55,7 @@ export function ContractDialog({ lead, onClose }: { lead: Lead; onClose: () => v
       if (!q) return;
       setF((s) => ({
         ...s,
-        courseLength: s.courseLength || q.courses.map((c) => c.durationLabel).filter(Boolean).join(" + "),
+        courseLength: s.courseLength || periodoDoCurso(q),
         schools: s.schools || [...new Set(q.courses.map((c) => c.school).filter(Boolean))].join(" + "),
         courses: s.courses || q.courses.map((c) => c.course).filter(Boolean).join(" + "),
       }));
@@ -111,7 +127,7 @@ export function ContractDialog({ lead, onClose }: { lead: Lead; onClose: () => v
           {campo("address", "Endereço", "12/34 Smith St, Bondi Junction NSW 2022", true)}
           {campo("schools", "Escola(s)")}
           {campo("courses", "Curso(s)")}
-          {campo("courseLength", "Duração do curso", "88 weeks")}
+          {campo("courseLength", "Duração do curso (início até o término)", "24/08/2026 to 28/04/2028")}
           <div className="grid grid-cols-2 gap-3">
             {campo("city", "Cidade (assinatura)")}
             {campo("state", "Estado (assinatura)")}
