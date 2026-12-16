@@ -207,6 +207,10 @@ export interface Lead {
   enrollments?: EnrollmentOption[];
   chosenSchool?: string;   // legacy
   chosenCourse?: string;   // legacy
+  // Dados do contrato — como estão no passaporte, não como o CRM chama o aluno
+  passportNumber?: string;
+  passportFullName?: string;
+  residentialAddress?: string;
   // Visa / offshore status
   currentVisaType?: string;
   visaExpiryDate?: string;      // ISO date string YYYY-MM-DD

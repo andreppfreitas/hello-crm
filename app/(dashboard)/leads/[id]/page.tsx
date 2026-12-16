@@ -13,12 +13,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { enrollmentCommission, formatAUD } from "@/lib/commission";
 import { PaymentsTab } from "@/components/leads/PaymentsTab";
 import { QuotationsTab } from "@/components/leads/QuotationsTab";
+import { ContractDialog } from "@/components/leads/ContractDialog";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
 import { notFound, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ChevronLeft, Phone, Mail, MapPin, Globe, BookOpen,
+  ChevronLeft, FileSignature, Phone, Mail, MapPin, Globe, BookOpen,
   User, Calendar, MessageSquare, FileText, CreditCard, CheckSquare,
   Plus, Check, Clock, Trash2, ChevronRight, Bell, Sparkles, Flag, Building2,
 } from "lucide-react";
@@ -59,6 +60,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [newNote, setNewNote] = useState("");
   const [noteType, setNoteType] = useState<Note["type"]>("note");
   const [editStage, setEditStage] = useState(false);
+  const [showContract, setShowContract] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [showGroup, setShowGroup] = useState(false);
@@ -210,6 +212,10 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Templates</span>
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowContract(true)} className="gap-1.5 h-8">
+            <FileSignature className="w-3.5 h-3.5 text-primary" />
+            <span className="hidden sm:inline">Contrato</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={() => setShowReminder(true)} className="gap-1.5 h-8">
             <Bell className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Lembrete</span>
@@ -229,6 +235,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
       <TemplateDrawer lead={lead} open={showTemplates} onClose={() => setShowTemplates(false)} />
       <ReminderModal leadId={lead.id} leadName={lead.fullName} open={showReminder} onClose={() => setShowReminder(false)} />
       <GroupModal lead={lead} open={showGroup} onOpenChange={setShowGroup} />
