@@ -46,6 +46,10 @@ export async function POST(request: NextRequest) {
     status: "draft",
     publicToken: randomToken(),
     sourceFileName: body?.sourceFileName ? String(body.sourceFileName) : undefined,
+    // Sem marcação de offshore no lead, o aluno está na Austrália: é renovação
+    studentLocation: body?.studentLocation === "offshore" || body?.studentLocation === "onshore"
+      ? body.studentLocation
+      : lead.isOffshore ? "offshore" : "onshore",
     createdBy: me?.displayName ?? "Sistema",
     createdAt: now,
     updatedAt: now,

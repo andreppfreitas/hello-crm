@@ -200,6 +200,23 @@ export function QuotationsTab({ lead }: { lead: Lead }) {
               className="bg-secondary/50 mt-1" />
           </div>
           <div className="sm:col-span-2">
+            <label className="text-xs text-muted-foreground">Situação do aluno (muda os próximos passos da cotação)</label>
+            <div className="flex gap-2 mt-1">
+              {([
+                ["offshore", "✈️ Vindo para a Austrália"],
+                ["onshore", "🔁 Renovação (já está aqui)"],
+              ] as const).map(([v, label]) => (
+                <button key={v} type="button" onClick={() => set({ studentLocation: v })}
+                  className={cn("flex-1 py-2 rounded-lg text-xs font-medium border transition-colors",
+                    (q.studentLocation ?? "offshore") === v
+                      ? "bg-primary/15 border-primary/40 text-primary"
+                      : "bg-secondary/50 border-border text-muted-foreground hover:text-foreground")}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="sm:col-span-2">
             <label className="text-xs text-muted-foreground">Aviso importante (opcional)</label>
             <textarea value={q.importantNote ?? ""} onChange={(e) => set({ importantNote: e.target.value })}
               rows={2} placeholder="Ex.: as vagas para esta data de início acabam em 2 semanas."

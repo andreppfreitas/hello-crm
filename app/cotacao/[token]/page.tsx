@@ -113,6 +113,8 @@ export default async function CotacaoPublica({ params }: { params: Promise<{ tok
 /** Separado da busca de dados para poder ser renderizado com dados controlados. */
 export function QuotationView({ quotation: q, studentName }: { quotation: Quotation; studentName?: string }) {
   const t = computeTotals(q);
+  // Cotações antigas sem o campo seguem o comportamento anterior (vinda)
+  const renovacao = q.studentLocation === "onshore";
   const vencida = q.validUntil ? new Date(`${q.validUntil}T23:59:59`).getTime() < Date.now() : false;
 
   // Agrupa o cronograma por data: o aluno pensa em "o que pago neste dia"
@@ -257,13 +259,19 @@ export function QuotationView({ quotation: q, studentName }: { quotation: Quotat
         <section className="q-section">
           <h2 className="q-h2">Como funciona daqui para frente</h2>
           <ol className="q-steps">
-            {[
+            {(renovacao ? [
+              ["Você aprova esta cotação", `Responda para ${q.createdBy} confirmando o pacote escolhido.`],
+              ["Faz o primeiro pagamento", `${fmt(t.upfrontTotal, q.currency)}${t.upfrontDate ? ` até ${dataBR(t.upfrontDate)}` : ""}. É o que libera a escola a emitir o seu CoE, o documento que comprova a matrícula.`],
+              ["Reunimos seus documentos", "Passaporte, extrato bancário, carta de intenção (GS) e o novo seguro saúde OSHC. Como você já está na Austrália, partimos do que já usou no visto atual."],
+              ["Aplicamos o novo visto antes do atual vencer", "Damos entrada com o visto atual ainda válido. Assim você recebe um Bridging Visa e continua legal na Austrália, estudando e trabalhando, enquanto a imigração analisa."],
+              ["Você segue sua rotina", "Acompanhamos a análise e te avisamos a cada novidade. Não precisa sair do país."],
+            ] : [
               ["Você aprova esta cotação", `Responda para ${q.createdBy} confirmando o pacote escolhido.`],
               ["Faz o primeiro pagamento", `${fmt(t.upfrontTotal, q.currency)}${t.upfrontDate ? ` até ${dataBR(t.upfrontDate)}` : ""}. É o que libera a escola a emitir o seu CoE, o documento que comprova a matrícula.`],
               ["Reunimos seus documentos", "Passaporte, extrato bancário e a carta de intenção. A gente te guia em cada um."],
               ["Damos entrada no visto", "Com o CoE e o seguro saúde em mãos, protocolamos a sua aplicação."],
               ["Você embarca", "Acompanhamos a análise da imigração e te avisamos a cada novidade."],
-            ].map(([titulo, texto], i) => (
+            ]).map(([titulo, texto], i) => (
               <li key={i}>
                 <span className="q-step-num">{i + 1}</span>
                 <div>

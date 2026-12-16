@@ -67,6 +67,11 @@ export interface Quotation {
   schedule: ScheduledPayment[];
   importantNote?: string;
   validUntil?: string;
+  /**
+   * Onde o aluno está ao fechar a cotação. Offshore = vem para a Austrália
+   * (fechamento fala de embarque); onshore = já está aqui, é renovação de visto.
+   */
+  studentLocation?: "offshore" | "onshore";
   status: QuotationStatus;
   /** Token do link público — quem tem o link vê a cotação. */
   publicToken: string;
