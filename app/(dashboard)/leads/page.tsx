@@ -258,8 +258,8 @@ function LeadsInner() {
   const [showExpired, setShowExpired] = useState(false);
   const [filterCourse, setFilterCourse] = useState("");
   const [filterNextAction, setFilterNextAction] = useState<NextAction | "">((searchParams.get("nextAction") ?? "") as NextAction | "");
-  const [sortField, setSortField] = useState<"createdAt" | "fullName" | "temperature" | "score" | "visaExpiryDate">("createdAt");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
+  const [sortField, setSortField] = useState<"createdAt" | "fullName" | "temperature" | "score" | "visaExpiryDate">("visaExpiryDate"); // abre pelos vistos vencendo primeiro
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const scored = useMemo(() => leads.map((l) => ({ ...l, score: computeScore(l) })), [leads]);
