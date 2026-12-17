@@ -35,6 +35,7 @@ function dolar(n: number): string {
 
 /** Nome da taxa de visto em português, mantendo o que o aluno reconhece. */
 function rotuloVisto(label: string, onshore: boolean): string {
+  if (/onshore/i.test(label)) return "Taxa de aplicação onshore";
   if (/subsequent/i.test(label)) return "Taxa adicional do visto (subsequent applicant)";
   if (/surcharge|card/i.test(label)) return "Taxa do cartão de crédito (pagamento do visto)";
   if (/visa|visto|subclass/i.test(label)) return "Taxa do visto";
@@ -43,8 +44,8 @@ function rotuloVisto(label: string, onshore: boolean): string {
 
 function rotuloGrupo(title: string, label: string, onshore: boolean): string {
   if (/seguro|health|oshc/i.test(`${title} ${label}`)) return "Seguro OSHC";
-  if (/outros|other|admin|hello/i.test(`${title} ${label}`))
-    return onshore ? "Taxa de aplicação onshore" : "Taxa de aplicação";
+  if (/onshore/i.test(label)) return "Taxa de aplicação onshore";
+  if (/admin|hello/i.test(label)) return "Taxa administrativa Hello";
   return label;
 }
 
@@ -128,7 +129,9 @@ export function buildClosingEmail(lead: Lead, q: Quotation): ClosingEmail {
     "",
     "Encaminho em anexo sua Carta de Oferta (Letter of Offer) que é seu contrato com a escola, então é muito importante que você confira este documento com atenção com relação aos pagamentos, bem como as regras e condições da escola, como política de cancelamento.",
     "",
+    "",
     "Também estou enviando em anexo nosso orçamento atualizado incluindo os valores do visto e seguro de saúde, e nosso contrato de prestação de serviços.",
+    "",
     "Você irá receber estes documentos através do Hello Sign para assinar eletronicamente. Favor realizar a assinatura assim que possível pois sem estes documentos a escola não irá emitir se COE (confirmation of enrolment).",
     "",
     "Seguem os próximos passos:",
@@ -140,14 +143,17 @@ export function buildClosingEmail(lead: Lead, q: Quotation): ClosingEmail {
     "Para darmos sequência no seu processo, você deve providenciar o pagamento da entrada. Você pode transferir para nossa conta do Commonwealth, colocando seu nome como referência, ou se preferir vir até a agência com seu cartão do banco, dinheiro:",
     "",
     "Nome: Hello Australia Pty Ltd",
+    "",
     "BSB: 064001",
     "Acc #: 10730728",
     `Referência: Seu nome Valor: AUD ${dolar(total)}`,
     "",
     "Assim que for realizado o pagamento, favor enviar o comprovante para mim. Seu processo dependerá dos pagamentos então envie assim que possível.",
+    "",
     "Caso prefira pagar através de conta no Brasil por favor me informe para criarmos uma fatura através da ferramenta NexPay.",
     "",
     "(A nossa quote é apenas indicativa. O valor da Universidade está sujeito a reajuste anual e o valor a ser pago leva em consideração a quantidade de matérias em que você se matricula. Além disso, fique atento às datas informadas pelo seu portal do aluno, pois elas são as oficiais.",
+    "",
     "Nosso orçamento é apenas sujestivo e os pagamentos são gerados pela Universidade).",
     "",
     { b: "2. Aplicação do Visto" },
@@ -155,7 +161,9 @@ export function buildClosingEmail(lead: Lead, q: Quotation): ClosingEmail {
     `${fraseVisto} *Se o visto de seu partner ou um de seus dependentes for de data anterior ao vencimento do seu visto, por favor nos comunique o mais rápido possível*`,
     "",
     "Nosso Departamento de Vistos está em cópia neste e-mail e irá fazer uma pré-analise dos seus documentos que já temos em nosso sistema.",
+    "",
     "Em até 48 hrs nosso departamento irá te enviar o checklist personalisado com todos os documentos necessários para a aplicação do visto, incluindo o formulario do visto e informações sobre a carta de GTE.",
+    "",
     "Assim que você enviar os documentos complementares, nosso time irá fazer a analise final e enviar para que você confira tudo antes de aplicarmos o visto.",
     "",
     { b: "3. Seus Prazos" },
@@ -169,6 +177,10 @@ export function buildClosingEmail(lead: Lead, q: Quotation): ClosingEmail {
     "Se você tiver qualquer dúvida durante seu processo não hesite em nos contatar, estamos aqui para te dar todo o suporte necessário!",
   ];
 
+  // Nunca duas linhas em branco seguidas
+  const limpos = blocos.filter((b, i) => b !== "" || blocos[i - 1] !== "");
+  blocos.length = 0; blocos.push(...limpos);
+
   const text = blocos.map((b) => (typeof b === "string" ? b : b.b)).join("\n");
 
   const escH = (s: string) =>
@@ -177,11 +189,12 @@ export function buildClosingEmail(lead: Lead, q: Quotation): ClosingEmail {
   const IMMI = "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500#aboutVisa-index-6";
   const linkar = (s: string) => s.replace(IMMI, `<a href="${IMMI}">${IMMI}</a>`);
   const html = blocos.map((b) => {
-    if (typeof b !== "string") return `<p><b>${escH(b.b)}</b></p>`;
-    if (!b) return "";
+    if (typeof b !== "string") return `<p style="margin:0"><b>${escH(b.b)}</b></p>`;
+    // Linha em branco vira um parágrafo vazio: é o que dá o respiro ao colar no Gmail/Outlook
+    if (!b) return `<p style="margin:0"><br></p>`;
     // Vencimento do visto em negrito, como no modelo
     const corpo = linkar(escH(b)).replace(/(SEU VISTO EXPIRA EM [^.]+\.)/, "<b>$1</b>");
-    return `<p style="margin:0 0 4px">${corpo}</p>`;
+    return `<p style="margin:0">${corpo}</p>`;
   }).join("\n");
 
   return { text, html: `<div style="font-family:Arial,sans-serif;font-size:14px">${html}</div>`, total, missing };

@@ -31,7 +31,7 @@ describe("taxas iniciais a partir da cotação real", () => {
     expect(desc[0]).toBe("Entrada do curso (Certificate IV in Kitchen Management)");
     expect(desc).toContain("Taxa do visto");
     expect(desc).toContain("Taxa adicional do visto (subsequent applicant)");
-    expect(desc).toContain("Taxa de aplicação onshore");
+    expect(desc).toContain("Taxa administrativa Hello");
     expect(desc).toContain("Seguro OSHC");
   });
 
@@ -39,7 +39,7 @@ describe("taxas iniciais a partir da cotação real", () => {
     expect(new Set(linhas.map((l) => l.data))).toEqual(new Set(["2026-08-15"]));
   });
 
-  it("soma entrada + visto + aplicação + seguro, sem as mensalidades da escola", () => {
+  it("soma entrada + visto + taxa Hello + seguro, sem as mensalidades da escola", () => {
     // 2.625 + 3.244,80 + 2.000 + 1.328
     expect(total).toBe(9197.8);
   });
@@ -94,7 +94,7 @@ describe("variações", () => {
     const e = buildClosingEmail(lead({ isOffshore: true }), cotacao({ studentLocation: "offshore" }));
     expect(e.text).not.toContain("SEU VISTO EXPIRA");
     expect(e.text).toContain("antes da data de início do seu curso");
-    expect(e.text).toContain("Taxa de aplicação:");
+    expect(e.text).toContain("Taxa administrativa Hello:");
   });
 
   it("cotação sem cronograma avisa que falta a entrada", () => {
@@ -113,5 +113,26 @@ describe("segurança do HTML", () => {
     expect(e.html).not.toMatch(/<img|onerror=|onmouseover="/);
     expect(e.html).toContain("&lt;img");
     expect(e.html.match(/<a /g)).toHaveLength(1); // só o link da imigração
+  });
+});
+
+describe("taxa onshore do governo", () => {
+  it("entra no e-mail e na soma", () => {
+    const grupos = d.costGroups.map((g) => /visto/i.test(g.title)
+      ? { ...g, lines: [...g.lines, { label: "Onshore Application Fee (Subclass 500 - July 2025)", amount: 1500 }] }
+      : g);
+    const e = buildClosingEmail(lead(), cotacao({ costGroups: grupos }));
+    expect(e.text).toContain("15/08  Taxa de aplicação onshore: $ 1,500");
+    expect(e.total).toBe(10697.8);
+  });
+});
+
+describe("espaçamento", () => {
+  const e = buildClosingEmail(lead(), cotacao());
+  it("tem linha em branco entre os parágrafos, no texto e no HTML", () => {
+    expect(e.text).toContain("prestação de serviços.\n\nVocê irá receber");
+    expect(e.text).toContain("Nome: Hello Australia Pty Ltd\n\nBSB: 064001\nAcc #: 10730728");
+    expect(e.text).not.toMatch(/\n{3,}/);
+    expect(e.html).toContain("<br></p>");
   });
 });

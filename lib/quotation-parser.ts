@@ -57,6 +57,9 @@ export function parseEnrolDate(raw: string): string | undefined {
 
 // "Taxa de Material 1 AUD 1,700.00 1,700.00" → label, qtd, unitário, TOTAL.
 // O último número é o que vale: "Taxa de Matrícula 0 AUD 260.00 0.00" é isenta.
+// Só "1 AUD 1,500.00 1,500.00": o nome da taxa veio na linha anterior
+const SO_VALORES = /^(\d+)\s+AUD\s*\$?\s*([\d.,]+)\s+([\d.,]+)$/i;
+
 const LINHA_TAXA = /^(.+?)\s+(\d+)\s+AUD\s*\$?\s*([\d.,]+)\s+([\d.,]+)$/i;
 
 // "Total Curso: AUD$19,275.00" / "TOTAL AUD$25,847.80"
@@ -94,6 +97,7 @@ export function parseQuotationText(raw: string): ParsedQuotation {
   let emCronograma = false;
   let viuResumo = false;
   let buffer = "";
+  let pendente = ""; // começo de nome de taxa que o PDF quebrou em duas linhas
   let totalDeclarado: number | null = null;
   const totaisDeclarados: { titulo: string; valor: number }[] = [];
 
@@ -157,6 +161,7 @@ export function parseQuotationText(raw: string): ParsedQuotation {
         else totaisDeclarados.push({ titulo, valor });
       }
       fecharSecao();
+      pendente = "";
       continue;
     }
 
@@ -198,7 +203,14 @@ export function parseQuotationText(raw: string): ParsedQuotation {
     }
 
     // ── Linha de taxa ──
-    const taxa = LINHA_TAXA.exec(line);
+    // O PDF às vezes quebra o nome longo: "Onshore Application Fee (Subclass 500 -"
+    // numa linha e "July 2025) 1 AUD 1,500.00 1,500.00" na seguinte.
+    const soValores = SO_VALORES.exec(line);
+    let taxa = soValores && pendente ? (["", pendente, ...soValores.slice(1)] as unknown as RegExpExecArray) : LINHA_TAXA.exec(line);
+    if (taxa && pendente && !soValores) {
+      taxa = ["", `${pendente} ${taxa[1]}`, taxa[2], taxa[3], taxa[4]] as unknown as RegExpExecArray;
+    }
+    if (taxa) pendente = "";
     if (taxa) {
       const total = parseMoney(taxa[4]);
       if (total === null) continue;
@@ -215,6 +227,13 @@ export function parseQuotationText(raw: string): ParsedQuotation {
     }
 
     // ── Cabeçalho de grupo (Visto, Outros, Seguro Saúde) ──
+    // Dentro de um grupo, linha sem valor é começo de taxa quebrada, não grupo novo
+    // — a menos que seja um título conhecido.
+    const tituloConhecido = /^(visto|visa|outros|others?|seguro|health|oshc|taxas?)\b/i.test(line);
+    if (secao && !tituloConhecido && !CABECALHOS_IGNORADOS.test(line)) {
+      pendente = pendente ? `${pendente} ${line}` : line;
+      continue;
+    }
     if (!CABECALHOS_IGNORADOS.test(line) && line.length <= 40 && !/\d/.test(line)) {
       fecharSecao();
       secao = {
