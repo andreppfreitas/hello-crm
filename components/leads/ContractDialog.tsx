@@ -23,13 +23,7 @@ export function periodoDoCurso(q: Quotation): string {
     .map((c) => c.endDate || (c.startDate ? estimateEndDate(c.startDate, c.durationLabel) : undefined))
     .filter(Boolean) as string[];
   if (!inicios.length || !fins.length) return "";
-  const de = inicios.sort()[0], ate = fins.sort().at(-1)!;
-  // Semanas como o 1Enrol informa (soma dos cursos); sem isso, pela distância das datas
-  const rotulos = q.courses.map((c) => /(\d+)\s*(?:semana|week)/i.exec(c.durationLabel ?? "")?.[1]);
-  const semanas = rotulos.every(Boolean)
-    ? rotulos.reduce((s, n) => s + Number(n), 0)
-    : Math.round((Date.parse(ate) - Date.parse(de)) / (7 * 86400000));
-  return `${semanas} weeks (${br(de)} to ${br(ate)})`;
+  return `${br(inicios.sort()[0])} to ${br(fins.sort().at(-1)!)}`;
 }
 
 /**
@@ -133,7 +127,7 @@ export function ContractDialog({ lead, onClose }: { lead: Lead; onClose: () => v
           {campo("address", "Endereço", "12/34 Smith St, Bondi Junction NSW 2022", true)}
           {campo("schools", "Escola(s)")}
           {campo("courses", "Curso(s)")}
-          {campo("courseLength", "Duração do curso (semanas e período)", "88 weeks (24/08/2026 to 28/04/2028)")}
+          {campo("courseLength", "Duração do curso (início até o término)", "24/08/2026 to 28/04/2028")}
           <div className="grid grid-cols-2 gap-3">
             {campo("city", "Cidade (assinatura)")}
             {campo("state", "Estado (assinatura)")}
