@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { useCRM } from "@/contexts/CRMContext";
 import { TemperatureBadge } from "@/components/shared/TemperatureBadge";
 import { StageBadge } from "@/components/shared/StageBadge";
@@ -14,6 +14,8 @@ import { enrollmentCommission, formatAUD } from "@/lib/commission";
 import { PaymentsTab } from "@/components/leads/PaymentsTab";
 import { QuotationsTab } from "@/components/leads/QuotationsTab";
 import { ContractDialog } from "@/components/leads/ContractDialog";
+import { ClosingEmailDialog } from "@/components/leads/ClosingEmailDialog";
+import type { Quotation } from "@/types/quotation";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
 import { notFound, useRouter } from "next/navigation";
@@ -61,6 +63,25 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [noteType, setNoteType] = useState<Note["type"]>("note");
   const [editStage, setEditStage] = useState(false);
   const [showContract, setShowContract] = useState(false);
+  const [emailCotacao, setEmailCotacao] = useState<Quotation | null>(null);
+  const tempAnterior = useRef<string | undefined>(undefined);
+
+  /** Abre o e-mail de fechamento com a cotação mais recente do aluno. */
+  async function abrirEmailFechamento() {
+    if (!lead) return;
+    const d = await fetch(`/api/quotations?leadId=${lead.id}`).then((r) => r.json()).catch(() => ({}));
+    const q: Quotation | undefined = d.quotations?.[0];
+    if (!q) { toast.error("Suba a cotação do aluno (aba Cotações) para montar o e-mail de fechamento"); return; }
+    setEmailCotacao(q);
+  }
+
+  // Ao marcar a venda como Fechado, o e-mail já abre pronto para copiar
+  useEffect(() => {
+    const t = lead?.temperature;
+    if (tempAnterior.current && tempAnterior.current !== "closed" && t === "closed") abrirEmailFechamento();
+    tempAnterior.current = t;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead?.temperature]);
   const [showTemplates, setShowTemplates] = useState(false);
   const [showReminder, setShowReminder] = useState(false);
   const [showGroup, setShowGroup] = useState(false);
@@ -212,6 +233,12 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Templates</span>
           </Button>
+          {lead.temperature === "closed" && (
+            <Button variant="outline" size="sm" onClick={abrirEmailFechamento} className="gap-1.5 h-8 border-emerald-500/40 text-emerald-300">
+              <Mail className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">E-mail de fechamento</span>
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => setShowContract(true)} className="gap-1.5 h-8">
             <FileSignature className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Contrato</span>
@@ -235,6 +262,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {emailCotacao && lead && <ClosingEmailDialog lead={lead} quotation={emailCotacao} onClose={() => setEmailCotacao(null)} />}
       {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
       <TemplateDrawer lead={lead} open={showTemplates} onClose={() => setShowTemplates(false)} />
       <ReminderModal leadId={lead.id} leadName={lead.fullName} open={showReminder} onClose={() => setShowReminder(false)} />
