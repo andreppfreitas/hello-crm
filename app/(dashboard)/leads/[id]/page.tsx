@@ -15,6 +15,7 @@ import { PaymentsTab } from "@/components/leads/PaymentsTab";
 import { QuotationsTab } from "@/components/leads/QuotationsTab";
 import { ContractDialog } from "@/components/leads/ContractDialog";
 import { ClosingEmailDialog } from "@/components/leads/ClosingEmailDialog";
+import { OshcEmailDialog } from "@/components/leads/OshcEmailDialog";
 import type { Quotation } from "@/types/quotation";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
@@ -24,6 +25,7 @@ import {
   ChevronLeft, FileSignature, Phone, Mail, MapPin, Globe, BookOpen,
   User, Calendar, MessageSquare, FileText, CreditCard, CheckSquare,
   Plus, Check, Clock, Trash2, ChevronRight, Bell, Sparkles, Flag, Building2,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,6 +66,12 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [editStage, setEditStage] = useState(false);
   const [showContract, setShowContract] = useState(false);
   const [emailCotacao, setEmailCotacao] = useState<Quotation | null>(null);
+  const [oshc, setOshc] = useState<{ q?: Quotation } | null>(null);
+  async function abrirOshc() {
+    if (!lead) return;
+    const d = await fetch(`/api/quotations?leadId=${lead.id}`).then((r) => r.json()).catch(() => ({}));
+    setOshc({ q: d.quotations?.[0] });
+  }
   const tempAnterior = useRef<string | undefined>(undefined);
 
   /** Abre o e-mail de fechamento com a cotação mais recente do aluno. */
@@ -233,6 +241,10 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Templates</span>
           </Button>
+          <Button variant="outline" size="sm" onClick={abrirOshc} className="gap-1.5 h-8">
+            <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+            <span className="hidden sm:inline">Pedido OSHC</span>
+          </Button>
           {lead.temperature === "closed" && (
             <Button variant="outline" size="sm" onClick={abrirEmailFechamento} className="gap-1.5 h-8 border-emerald-500/40 text-emerald-300">
               <Mail className="w-3.5 h-3.5" />
@@ -262,6 +274,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {oshc && lead && <OshcEmailDialog lead={lead} quotation={oshc.q} onClose={() => setOshc(null)} />}
       {emailCotacao && lead && <ClosingEmailDialog lead={lead} quotation={emailCotacao} onClose={() => setEmailCotacao(null)} />}
       {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
       <TemplateDrawer lead={lead} open={showTemplates} onClose={() => setShowTemplates(false)} />
