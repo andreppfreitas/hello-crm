@@ -24,9 +24,17 @@ export function OshcEmailDialog({ lead, quotation, onClose }: {
   const email = useMemo(() => buildOshcEmail(f), [f]);
   const set = <K extends keyof OshcInput>(k: K, v: OshcInput[K]) => setF((s) => ({ ...s, [k]: v }));
 
-  async function copiar(texto: string, oque: string) {
+  async function copiar(texto: string, oque: string, html?: string) {
     try {
-      await navigator.clipboard.writeText(texto);
+      if (html && typeof ClipboardItem !== "undefined") {
+        // Com HTML a tabela cola pronta no Outlook/Gmail; o texto puro é o reserva
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([texto], { type: "text/plain" }),
+        })]);
+      } else {
+        await navigator.clipboard.writeText(texto);
+      }
       toast.success(`${oque} copiado`);
     } catch {
       toast.error("O navegador bloqueou a cópia. Selecione e copie manualmente.");
@@ -92,11 +100,13 @@ export function OshcEmailDialog({ lead, quotation, onClose }: {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Corpo</span>
-              <Button size="sm" className="h-7 gap-1 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => copiar(email.text, "Corpo do e-mail")}>
+              <Button size="sm" className="h-7 gap-1 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => copiar(email.text, "Corpo do e-mail", email.html)}>
                 <Copy className="w-3 h-3" /> Copiar corpo
               </Button>
             </div>
-            <pre className="rounded-lg border border-border bg-white text-[#1a1a1a] p-4 text-[13px] leading-relaxed whitespace-pre-wrap font-sans max-h-[40vh] overflow-y-auto">{email.text}</pre>
+            <div className="rounded-lg border border-border bg-white text-[#1a1a1a] p-4 max-h-[40vh] overflow-auto"
+              // HTML montado por buildOshcEmail com todos os valores escapados
+              dangerouslySetInnerHTML={{ __html: email.html }} />
           </div>
         </div>
       </div>

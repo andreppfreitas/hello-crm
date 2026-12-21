@@ -45,3 +45,18 @@ describe("pedido de OSHC", () => {
     expect(e.missing).toEqual(["seguradora", "datas da cobertura"]);
   });
 });
+
+describe("layout em tabela", () => {
+  it("tabela com rótulo em negrito e período em negrito", () => {
+    const { html } = buildOshcEmail(suggestOshc(lead(), q, []));
+    expect(html.match(/<tr>/g)).toHaveLength(7);
+    expect(html).toContain("font-weight:bold;width:180px\">OSHC provider</td>");
+    expect(html).toMatch(/font-weight:bold">\(from 19\/03\/2027 to 23\/04\/2029\)<\/td>/);
+    expect(html).toContain("<b><u>Counsellor Checklist:</u></b>");
+  });
+
+  it("escapa o que vem do cadastro", () => {
+    const { html } = buildOshcEmail(suggestOshc(lead({ fullName: "<img src=x onerror=alert(1)>" }), q, []));
+    expect(html).not.toContain("<img");
+  });
+});

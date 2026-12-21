@@ -58,7 +58,10 @@ export function suggestOshc(lead: Lead, q: Quotation | undefined, grupo: Lead[])
   };
 }
 
-export function buildOshcEmail(i: OshcInput): { subject: string; text: string; missing: string[] } {
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+export function buildOshcEmail(i: OshcInput): { subject: string; text: string; html: string; missing: string[] } {
   const missing: string[] = [];
   if (!i.provider) missing.push("seguradora");
   if (!i.start || !i.end) missing.push("datas da cobertura");
@@ -101,5 +104,30 @@ export function buildOshcEmail(i: OshcInput): { subject: string; text: string; m
     "Is the task “HC001 – Send Payment Confirmation to Finance Team” done?",
   ].join("\n");
 
-  return { subject, text, missing };
+  // Mesmo layout do modelo da Hello: tabela de duas colunas com bordas
+  const td = "border:1px solid #000;padding:1px 6px;font-family:Arial,sans-serif;font-size:14px";
+  const linha = (rotulo: string, valor: string, negrito = false) =>
+    `<tr><td style="${td};font-weight:bold;width:180px">${esc(rotulo)}</td>` +
+    `<td style="${td}${negrito ? ";font-weight:bold" : ""}">${esc(valor)}</td></tr>`;
+  const p = (c: string) => `<p style="margin:0;font-family:Arial,sans-serif;font-size:14px">${c}</p>`;
+  const vazio = p("<br>");
+  const html = [
+    p("Dear team,"), vazio,
+    p("Could you please issue the OSHC for the client below according to information provided?"),
+    `<table style="border-collapse:collapse;width:610px">`,
+    linha("OSHC provider", prov),
+    linha("Visa Aplic:", i.studentName),
+    linha("Student Email", i.studentEmail || "[PREENCHER]"),
+    linha("Duration", `(from ${dmy(i.start)} to ${dmy(i.end)})`, true),
+    linha("Dependent 1", dep(0)),
+    linha("Dependent 2", dep(1)),
+    linha("Dependent 3", dep(2)),
+    `</table>`,
+    vazio,
+    p("<b><u>Counsellor Checklist:</u></b>"), vazio,
+    p("Is the payment done?"),
+    p("Is the task “<i>HC001 – Send Payment Confirmation to Finance Team</i>” done?"),
+  ].join("\n");
+
+  return { subject, text, html, missing };
 }
