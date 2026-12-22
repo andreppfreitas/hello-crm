@@ -17,6 +17,7 @@ import { ContractDialog } from "@/components/leads/ContractDialog";
 import { ClosingEmailDialog } from "@/components/leads/ClosingEmailDialog";
 import { OshcEmailDialog } from "@/components/leads/OshcEmailDialog";
 import { CoeEmailDialog } from "@/components/leads/CoeEmailDialog";
+import { EnrolmentRequestDialog } from "@/components/leads/EnrolmentRequestDialog";
 import type { Quotation } from "@/types/quotation";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
@@ -28,6 +29,7 @@ import {
   Plus, Check, Clock, Trash2, ChevronRight, Bell, Sparkles, Flag, Building2,
   ShieldCheck,
   GraduationCap,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +70,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [editStage, setEditStage] = useState(false);
   const [showContract, setShowContract] = useState(false);
   const [showCoe, setShowCoe] = useState(false);
+  const [showEnrol, setShowEnrol] = useState(false);
   const [emailCotacao, setEmailCotacao] = useState<Quotation | null>(null);
   const [oshc, setOshc] = useState<{ q?: Quotation } | null>(null);
   async function abrirOshc() {
@@ -248,6 +251,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
           <div className="flex items-center rounded-lg border border-border overflow-hidden h-8 divide-x divide-border" title="E-mails e documentos prontos">
             {[
               { k: "fechamento", label: "Fechamento", icon: Mail, onClick: abrirEmailFechamento, ativo: lead.temperature === "closed" },
+              { k: "matricula", label: "Matrícula", icon: ClipboardList, onClick: () => setShowEnrol(true), ativo: false },
               { k: "contrato", label: "Contrato", icon: FileSignature, onClick: () => setShowContract(true), ativo: false },
               { k: "coe", label: "CoE", icon: GraduationCap, onClick: () => setShowCoe(true), ativo: lead.stage === "coe_issued" },
               { k: "oshc", label: "OSHC", icon: ShieldCheck, onClick: abrirOshc, ativo: lead.stage === "oshc_payment" },
@@ -280,6 +284,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
 
       {oshc && lead && <OshcEmailDialog lead={lead} quotation={oshc.q} onClose={() => setOshc(null)} />}
       {emailCotacao && lead && <ClosingEmailDialog lead={lead} quotation={emailCotacao} onClose={() => setEmailCotacao(null)} />}
+      {showEnrol && <EnrolmentRequestDialog lead={lead} onClose={() => setShowEnrol(false)} />}
       {showCoe && <CoeEmailDialog lead={lead} onClose={() => setShowCoe(false)} />}
       {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
       <TemplateDrawer lead={lead} open={showTemplates} onClose={() => setShowTemplates(false)} />

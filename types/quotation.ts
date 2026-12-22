@@ -76,7 +76,9 @@ export interface Quotation {
   /** Token do link público — quem tem o link vê a cotação. */
   publicToken: string;
   sourceFileName?: string;
-  sourceNumber?: string;        // "Cotação nº226601" do 1Enrol
+  sourceNumber?: string;
+  /** Link da cotação no 1Enrol (app.1enrol.com/#/quote/…), para o time operacional. */
+  enrolUrl?: string;        // "Cotação nº226601" do 1Enrol
   createdBy: string;
   createdAt: string;
   updatedAt: string;

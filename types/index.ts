@@ -210,7 +210,13 @@ export interface Lead {
   // Dados do contrato — como estão no passaporte, não como o CRM chama o aluno
   passportNumber?: string;
   passportFullName?: string;
-  residentialAddress?: string;
+  residentialAddress?: string;   // endereço na Austrália
+  homeAddress?: string;          // endereço no país de origem
+  maritalStatus?: string;        // Single, Married, De facto…
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  emergencyContactEmail?: string;
+  specialNeeds?: string;         // "N" ou a descrição
   // Visa / offshore status
   currentVisaType?: string;
   visaExpiryDate?: string;      // ISO date string YYYY-MM-DD
