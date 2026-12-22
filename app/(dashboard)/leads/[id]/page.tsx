@@ -18,6 +18,9 @@ import { ClosingEmailDialog } from "@/components/leads/ClosingEmailDialog";
 import { OshcEmailDialog } from "@/components/leads/OshcEmailDialog";
 import { CoeEmailDialog } from "@/components/leads/CoeEmailDialog";
 import { EnrolmentRequestDialog } from "@/components/leads/EnrolmentRequestDialog";
+import { FirstContactDialog } from "@/components/leads/FirstContactDialog";
+import { VisaLodgedDialog } from "@/components/leads/VisaLodgedDialog";
+import { VisaGrantedDialog } from "@/components/leads/VisaGrantedDialog";
 import type { Quotation } from "@/types/quotation";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
@@ -30,6 +33,9 @@ import {
   ShieldCheck,
   GraduationCap,
   ClipboardList,
+  MessageSquareText,
+  Stamp,
+  PartyPopper,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +77,9 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [showContract, setShowContract] = useState(false);
   const [showCoe, setShowCoe] = useState(false);
   const [showEnrol, setShowEnrol] = useState(false);
+  const [showFirst, setShowFirst] = useState(false);
+  const [showLodged, setShowLodged] = useState(false);
+  const [showGranted, setShowGranted] = useState(false);
   const [emailCotacao, setEmailCotacao] = useState<Quotation | null>(null);
   const [oshc, setOshc] = useState<{ q?: Quotation } | null>(null);
   async function abrirOshc() {
@@ -250,11 +259,14 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
           {/* E-mails e documentos prontos, na ordem do processo. O da etapa atual fica destacado. */}
           <div className="flex items-center rounded-lg border border-border overflow-hidden h-8 divide-x divide-border" title="E-mails e documentos prontos">
             {[
+              { k: "contato", label: "1º contato", icon: MessageSquareText, onClick: () => setShowFirst(true), ativo: ["new_lead", "first_contact"].includes(lead.stage) },
               { k: "fechamento", label: "Fechamento", icon: Mail, onClick: abrirEmailFechamento, ativo: lead.temperature === "closed" },
               { k: "matricula", label: "Matrícula", icon: ClipboardList, onClick: () => setShowEnrol(true), ativo: false },
               { k: "contrato", label: "Contrato", icon: FileSignature, onClick: () => setShowContract(true), ativo: false },
               { k: "coe", label: "CoE", icon: GraduationCap, onClick: () => setShowCoe(true), ativo: lead.stage === "coe_issued" },
               { k: "oshc", label: "OSHC", icon: ShieldCheck, onClick: abrirOshc, ativo: lead.stage === "oshc_payment" },
+              { k: "visto", label: "Visto aplicado", icon: Stamp, onClick: () => setShowLodged(true), ativo: lead.stage === "visa_lodged" },
+              { k: "aprovado", label: "Visto aprovado", icon: PartyPopper, onClick: () => setShowGranted(true), ativo: lead.stage === "visa_granted" },
             ].map(({ k, label, icon: Icon, onClick, ativo }) => (
               <button key={k} onClick={onClick}
                 className={`flex items-center gap-1.5 px-2.5 h-full text-xs transition-colors ${ativo ? "bg-emerald-500/15 text-emerald-300" : "hover:bg-secondary/60 text-foreground"}`}>
@@ -284,6 +296,9 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
 
       {oshc && lead && <OshcEmailDialog lead={lead} quotation={oshc.q} onClose={() => setOshc(null)} />}
       {emailCotacao && lead && <ClosingEmailDialog lead={lead} quotation={emailCotacao} onClose={() => setEmailCotacao(null)} />}
+      {showGranted && <VisaGrantedDialog lead={lead} onClose={() => setShowGranted(false)} />}
+      {showLodged && <VisaLodgedDialog lead={lead} onClose={() => setShowLodged(false)} />}
+      {showFirst && <FirstContactDialog lead={lead} onClose={() => setShowFirst(false)} />}
       {showEnrol && <EnrolmentRequestDialog lead={lead} onClose={() => setShowEnrol(false)} />}
       {showCoe && <CoeEmailDialog lead={lead} onClose={() => setShowCoe(false)} />}
       {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
