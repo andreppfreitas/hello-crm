@@ -16,6 +16,7 @@ import { QuotationsTab } from "@/components/leads/QuotationsTab";
 import { ContractDialog } from "@/components/leads/ContractDialog";
 import { ClosingEmailDialog } from "@/components/leads/ClosingEmailDialog";
 import { OshcEmailDialog } from "@/components/leads/OshcEmailDialog";
+import { CoeEmailDialog } from "@/components/leads/CoeEmailDialog";
 import type { Quotation } from "@/types/quotation";
 import { advanceChain, chainProgress } from "@/lib/task-chain";
 import { nextStage } from "@/lib/work-queue";
@@ -26,6 +27,7 @@ import {
   User, Calendar, MessageSquare, FileText, CreditCard, CheckSquare,
   Plus, Check, Clock, Trash2, ChevronRight, Bell, Sparkles, Flag, Building2,
   ShieldCheck,
+  GraduationCap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +67,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
   const [noteType, setNoteType] = useState<Note["type"]>("note");
   const [editStage, setEditStage] = useState(false);
   const [showContract, setShowContract] = useState(false);
+  const [showCoe, setShowCoe] = useState(false);
   const [emailCotacao, setEmailCotacao] = useState<Quotation | null>(null);
   const [oshc, setOshc] = useState<{ q?: Quotation } | null>(null);
   async function abrirOshc() {
@@ -241,20 +244,21 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Templates</span>
           </Button>
-          <Button variant="outline" size="sm" onClick={abrirOshc} className="gap-1.5 h-8">
-            <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-            <span className="hidden sm:inline">Pedido OSHC</span>
-          </Button>
-          {lead.temperature === "closed" && (
-            <Button variant="outline" size="sm" onClick={abrirEmailFechamento} className="gap-1.5 h-8 border-emerald-500/40 text-emerald-300">
-              <Mail className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">E-mail de fechamento</span>
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setShowContract(true)} className="gap-1.5 h-8">
-            <FileSignature className="w-3.5 h-3.5 text-primary" />
-            <span className="hidden sm:inline">Contrato</span>
-          </Button>
+          {/* E-mails e documentos prontos, na ordem do processo. O da etapa atual fica destacado. */}
+          <div className="flex items-center rounded-lg border border-border overflow-hidden h-8 divide-x divide-border" title="E-mails e documentos prontos">
+            {[
+              { k: "fechamento", label: "Fechamento", icon: Mail, onClick: abrirEmailFechamento, ativo: lead.temperature === "closed" },
+              { k: "contrato", label: "Contrato", icon: FileSignature, onClick: () => setShowContract(true), ativo: false },
+              { k: "coe", label: "CoE", icon: GraduationCap, onClick: () => setShowCoe(true), ativo: lead.stage === "coe_issued" },
+              { k: "oshc", label: "OSHC", icon: ShieldCheck, onClick: abrirOshc, ativo: lead.stage === "oshc_payment" },
+            ].map(({ k, label, icon: Icon, onClick, ativo }) => (
+              <button key={k} onClick={onClick}
+                className={`flex items-center gap-1.5 px-2.5 h-full text-xs transition-colors ${ativo ? "bg-emerald-500/15 text-emerald-300" : "hover:bg-secondary/60 text-foreground"}`}>
+                <Icon className={`w-3.5 h-3.5 ${ativo ? "" : "text-primary"}`} />
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </div>
           <Button variant="outline" size="sm" onClick={() => setShowReminder(true)} className="gap-1.5 h-8">
             <Bell className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">Lembrete</span>
@@ -276,6 +280,7 @@ export default function LeadProfilePage({ params }: { params: Promise<{ id: stri
 
       {oshc && lead && <OshcEmailDialog lead={lead} quotation={oshc.q} onClose={() => setOshc(null)} />}
       {emailCotacao && lead && <ClosingEmailDialog lead={lead} quotation={emailCotacao} onClose={() => setEmailCotacao(null)} />}
+      {showCoe && <CoeEmailDialog lead={lead} onClose={() => setShowCoe(false)} />}
       {showContract && <ContractDialog lead={lead} onClose={() => setShowContract(false)} />}
       <TemplateDrawer lead={lead} open={showTemplates} onClose={() => setShowTemplates(false)} />
       <ReminderModal leadId={lead.id} leadName={lead.fullName} open={showReminder} onClose={() => setShowReminder(false)} />
